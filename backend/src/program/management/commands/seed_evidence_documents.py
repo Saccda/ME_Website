@@ -31,19 +31,26 @@ DGHE = (
 
 MOEYS = "https://moeys.gov.kh/en/higher-educations/doc-"
 
-MIGRATED_INTRO = (
+INTRO = (
+    "The Mechanical Engineering program specification is developed to "
+    "follow the FutureFit Educational Framework for Outcome-Based "
+    "Education, together with the official FEF-OBE documents issued by the "
+    "Ministry of Education, Youth and Sport."
+)
+
+# Introductions this command has written before, and the one migration 0033
+# wrote. The line is replaced only while it is still one of these: anything
+# else on the record is an editor's and stays theirs.
+SUPERSEDED_INTROS = {
     "The program is built against the Ministry's FutureFit framework for "
     "outcome-based education, and against the guidelines and playbooks "
     "issued with it. Each is published by the Directorate General of "
-    "Higher Education and opens on the Ministry's own site."
-)
-
-INTRO = (
+    "Higher Education and opens on the Ministry's own site.",
     "The program's own specification, written to the Ministry's FutureFit "
     "framework for outcome-based education, and the framework, guidelines "
     "and playbooks it is written to. The specification opens here; the rest "
-    "open on the Ministry's own site."
-)
+    "open on the Ministry's own site.",
+}
 
 # Every address below was read off the ministry's own page for that document,
 # one at a time, because the set is not in the order it looks: doc-1001 is
@@ -179,11 +186,7 @@ class Command(BaseCommand):
             )
             return
 
-        # Migration 0033 wrote an introduction that said every document opens
-        # on the Ministry's site. The specification does not -- it is the
-        # program's own and opens here -- so the line is corrected, and only
-        # while it is still the one the migration wrote.
-        if reason.evidence_intro.strip() == MIGRATED_INTRO and not dry_run:
+        if reason.evidence_intro.strip() in SUPERSEDED_INTROS and not dry_run:
             reason.evidence_intro = INTRO
             reason.save(update_fields=["evidence_intro"])
 
