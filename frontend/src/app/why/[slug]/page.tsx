@@ -120,12 +120,13 @@ export default async function WhyChoosePage({ params }: WhyPageProps) {
     getWhyChooseItem(slug),
   ]);
 
-  if (lookup.status === "not-found") notFound();
-
-  // A reason the CMS could not be asked about still has a title and a
-  // description in the homepage payload, so the page says what it can.
+  // A reason the shelf could not be read for is still a reason: its title and
+  // description are in the homepage payload, so the page renders and says the
+  // documents are not available. Only a slug that names no reason at all is a
+  // 404 -- which is also what a backend too old to know this endpoint gets,
+  // and it answers 404 for every reason until it is rebuilt.
   const listed = home.why_choose.find((item) => item.slug === slug);
-  if (lookup.status === "unavailable" && !listed) notFound();
+  if (lookup.status !== "found" && !listed) notFound();
 
   const reason =
     lookup.status === "found"
@@ -180,14 +181,14 @@ export default async function WhyChoosePage({ params }: WhyPageProps) {
             ) : (
               <div className="content-empty-state">
                 <h3>
-                  {lookup.status === "unavailable"
-                    ? "The document shelf cannot be reached right now"
-                    : "No documents have been published for this reason yet"}
+                  {lookup.status === "found"
+                    ? "No documents have been published for this reason yet"
+                    : "The documents behind this cannot be reached right now"}
                 </h3>
                 <p>
-                  {lookup.status === "unavailable"
-                    ? "The claim stands; the papers behind it are held in the program's content system, which is not answering at the moment. Please try again shortly."
-                    : "Frameworks, guidelines, approvals and reports are published here as they are filed in the Mechanical Engineering content system."}
+                  {lookup.status === "found"
+                    ? "Frameworks, guidelines, approvals and reports are published here as they are filed in the Mechanical Engineering content system."
+                    : "The claim stands; the papers behind it are held in the program's content system, which is not answering at the moment. Please try again shortly."}
                 </p>
               </div>
             )}
