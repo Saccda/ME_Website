@@ -2094,11 +2094,25 @@ img {
    A reader recognises an official document by its cover before they read its
    title, which is why the cover is the largest thing on each card and why a
    card without one shows a titled panel rather than a grey box. */
+/* The band opens tight under the hero: what a reader came for is the
+   documents, not the run-up to them. */
+.section.why-evidence-section {
+  padding-top: clamp(26px, 3vw, 40px);
+}
+
+.why-evidence-lead {
+  max-width: 78ch;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.02rem, 1.25vw, 1.15rem);
+  line-height: 1.6;
+}
+
 .evidence-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: clamp(18px, 2vw, 26px);
-  margin: clamp(26px, 3vw, 38px) 0 0;
+  margin: clamp(24px, 2.6vw, 34px) 0 0;
   padding: 0;
   list-style: none;
 }

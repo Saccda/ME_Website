@@ -167,13 +167,14 @@ export default async function WhyChoosePage({ params }: WhyPageProps) {
 
         <section className="section white why-evidence-section">
           <div className="shell">
-            <div className="detail-section-heading">
-              <div>
-                <p className="eyebrow">The evidence</p>
-                <h2>What this claim rests on</h2>
-              </div>
-              <p>{reason.evidence_intro || reason.description}</p>
-            </div>
+            {/* No section heading above the documents. The page is one
+                shelf, the title of it is the title of the page, and "The
+                evidence / What this claim rests on" cost 220px of the first
+                screen to say what the breadcrumb already said -- pushing the
+                covers, which are the point, below the fold. */}
+            <p className="why-evidence-lead">
+              {reason.evidence_intro || reason.description}
+            </p>
 
             {reason.evidence.length > 0 ? (
               <ol className="evidence-grid">

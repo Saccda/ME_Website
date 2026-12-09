@@ -31,6 +31,20 @@ DGHE = (
 
 MOEYS = "https://moeys.gov.kh/en/higher-educations/doc-"
 
+MIGRATED_INTRO = (
+    "The program is built against the Ministry's FutureFit framework for "
+    "outcome-based education, and against the guidelines and playbooks "
+    "issued with it. Each is published by the Directorate General of "
+    "Higher Education and opens on the Ministry's own site."
+)
+
+INTRO = (
+    "The program's own specification, written to the Ministry's FutureFit "
+    "framework for outcome-based education, and the framework, guidelines "
+    "and playbooks it is written to. The specification opens here; the rest "
+    "open on the Ministry's own site."
+)
+
 # Every address below was read off the ministry's own page for that document,
 # one at a time, because the set is not in the order it looks: doc-1001 is
 # the framework and doc-1007 is the Transformative Curriculum playbook, not
@@ -44,10 +58,10 @@ DOCUMENTS = [
         "specification",
         "Mechanical Engineering Program Specification",
         "Royal University of Phnom Penh · Faculty of Engineering",
-        "26 September 2025",
-        "The program as it is specified: the degree, its structure, its "
-        "intended outcomes and the courses that deliver them, written to "
-        "the FutureFit framework.",
+        "Approved 26 September 2025",
+        "The approved specification of the program: the degree, its "
+        "structure, its intended outcomes and the courses that deliver "
+        "them, written to the FutureFit framework.",
         "",
         "me-program-specification.pdf",
     ),
@@ -164,6 +178,14 @@ class Command(BaseCommand):
                 )
             )
             return
+
+        # Migration 0033 wrote an introduction that said every document opens
+        # on the Ministry's site. The specification does not -- it is the
+        # program's own and opens here -- so the line is corrected, and only
+        # while it is still the one the migration wrote.
+        if reason.evidence_intro.strip() == MIGRATED_INTRO and not dry_run:
+            reason.evidence_intro = INTRO
+            reason.save(update_fields=["evidence_intro"])
 
         Image = get_image_model()
         Document = get_document_model()
