@@ -12,6 +12,7 @@ from .api import (
     OpportunityViewSet,
     PartnerViewSet,
     ResearchProjectViewSet,
+    WhyChooseItemViewSet,
     health,
     home_data,
 )
@@ -26,6 +27,7 @@ router.register("faculty", FacultyMemberViewSet, basename="faculty")
 router.register("faqs", FaqItemViewSet, basename="faq")
 router.register("news", NewsEventViewSet, basename="news")
 router.register("opportunities", OpportunityViewSet, basename="opportunity")
+router.register("why-choose", WhyChooseItemViewSet, basename="why-choose")
 
 urlpatterns = [
     path("health/", health, name="health"),

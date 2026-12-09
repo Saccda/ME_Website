@@ -16,6 +16,7 @@ from .models import (
     Partner,
     ProgramSettings,
     ResearchProject,
+    WhyChooseEvidence,
     WhyChooseItem,
 )
 
@@ -50,6 +51,7 @@ PANEL_IMAGE = f"width-900|{WEBP}"  # focus, why-choose and facility cards
 POSTER_IMAGE = f"width-1200|{WEBP}"  # an opportunity announcement
 PORTRAIT_IMAGE = f"width-800|{WEBP}"  # a faculty photograph, never cropped
 TEAM_PORTRAIT = f"fill-320x320|{WEBP}"  # a square plate in a project team list
+COVER_IMAGE = f"width-700|{WEBP}"  # a document front cover, never cropped
 LOGO_IMAGE = f"max-400x240|{WEBP}"  # partner marquee; fitted, so no logo loses an edge
 
 
@@ -427,13 +429,96 @@ def story_blocks(stream_value, request=None, gallery_items=None):
     return blocks
 
 
+class WhyChooseEvidenceSerializer(serializers.ModelSerializer):
+    cover = serializers.SerializerMethodField()
+    cover_wide = serializers.SerializerMethodField()
+    file_url = serializers.SerializerMethodField()
+    file_size = serializers.SerializerMethodField()
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+
+    def get_cover(self, obj):
+        return rendition_url(obj.cover, COVER_IMAGE, self.context.get("request"))
+
+    def get_cover_wide(self, obj):
+        return rendition_url(obj.cover, PANEL_IMAGE, self.context.get("request"))
+
+    def get_file_url(self, obj):
+        """Where the document opens: the copy held here, else its publisher."""
+        request = self.context.get("request")
+        if obj.document:
+            url = obj.document.url
+            return request.build_absolute_uri(url) if request else url
+        return obj.external_url or ""
+
+    def get_file_size(self, obj):
+        """Bytes, for a copy held here. Unknown for a link, which is honest:
+        the size of somebody else's file is not ours to state."""
+        if not obj.document:
+            return None
+        try:
+            return obj.document.file.size
+        except (OSError, ValueError):
+            return None
+
+    class Meta:
+        model = WhyChooseEvidence
+        fields = (
+            "id",
+            "sort_order",
+            "kind",
+            "kind_label",
+            "title",
+            "publisher",
+            "issued",
+            "summary",
+            "cover",
+            "cover_wide",
+            "file_url",
+            "file_size",
+            "is_hosted",
+        )
+
+    is_hosted = serializers.SerializerMethodField()
+
+    def get_is_hosted(self, obj):
+        """True for a copy on this site, so the page can say Download rather
+        than sending a reader off to a ministry site unannounced."""
+        return bool(obj.document)
+
+
 class WhyChooseItemSerializer(ImageSerializerMixin, serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
+    evidence_count = serializers.SerializerMethodField()
     image_field = "image"
+
+    def get_evidence_count(self, obj):
+        """How many documents stand behind the claim. The homepage links a
+        card only when this is more than zero: a reason with nothing filed
+        under it would open an empty page."""
+        return len(obj.evidence.all())
 
     class Meta:
         model = WhyChooseItem
-        fields = ("id", "sort_order", "title", "description", "media_kind", "image")
+        fields = (
+            "id",
+            "sort_order",
+            "title",
+            "slug",
+            "description",
+            "media_kind",
+            "image",
+            "evidence_count",
+        )
+
+
+class WhyChooseItemDetailSerializer(WhyChooseItemSerializer):
+    evidence = WhyChooseEvidenceSerializer(many=True, read_only=True)
+
+    class Meta(WhyChooseItemSerializer.Meta):
+        fields = WhyChooseItemSerializer.Meta.fields + (
+            "evidence_intro",
+            "evidence",
+        )
 
 
 class FocusAreaSerializer(ImageSerializerMixin, serializers.ModelSerializer):

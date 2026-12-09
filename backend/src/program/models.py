@@ -378,8 +378,16 @@ class ProgramSettings(BaseSiteSetting):
 
 
 @register_snippet
-class WhyChooseItem(OrderedModel):
+class WhyChooseItem(ClusterableModel, OrderedModel):
     title = models.CharField(max_length=180)
+    slug = models.SlugField(
+        max_length=200,
+        unique=True,
+        help_text=(
+            "The address of this reason's evidence page, for example "
+            "adopt-cambodia-futurefit-framework."
+        ),
+    )
     description = models.TextField()
     image = models.ForeignKey(
         "wagtailimages.Image",
@@ -393,17 +401,127 @@ class WhyChooseItem(OrderedModel):
         choices=(("photo", "Photo"), ("logo", "Logo")),
         default="photo",
     )
+    evidence_intro = models.TextField(
+        blank=True,
+        verbose_name="Evidence page introduction",
+        help_text=(
+            "One or two sentences under the title of the evidence page, "
+            "saying what the documents below it show."
+        ),
+    )
 
     panels = [
         FieldPanel("sort_order"),
         FieldPanel("title"),
+        FieldPanel("slug"),
         FieldPanel("description"),
         FieldPanel("image"),
         FieldPanel("media_kind"),
+        MultiFieldPanel(
+            [
+                FieldPanel("evidence_intro"),
+                InlinePanel("evidence", label="Document"),
+            ],
+            heading="Evidence",
+        ),
     ]
 
+    # ClusterableModel comes first in the bases, so its empty Meta would
+    # otherwise win and the listing would lose its sort order.
     class Meta(OrderedModel.Meta):
         verbose_name = "Why choose ME item"
+
+    def __str__(self):
+        return self.title
+
+
+class WhyChooseEvidence(Orderable):
+    """A document behind one of the reasons to choose this program.
+
+    A claim on the homepage is worth what a reader can check. Each of these is
+    something published -- a framework, a ministry guideline, an approved
+    program specification -- either held here as a file or linked where its
+    publisher put it, which is the right answer for anything the ministry
+    maintains its own copy of.
+    """
+
+    KINDS = (
+        ("framework", "Framework"),
+        ("guideline", "Guideline"),
+        ("playbook", "Playbook"),
+        ("specification", "Program specification"),
+        ("report", "Report"),
+        ("certificate", "Certificate or membership"),
+        ("other", "Other document"),
+    )
+
+    reason = ParentalKey(
+        WhyChooseItem,
+        on_delete=models.CASCADE,
+        related_name="evidence",
+    )
+    kind = models.CharField(max_length=20, choices=KINDS, default="other")
+    title = models.CharField(max_length=240)
+    publisher = models.CharField(
+        max_length=180,
+        blank=True,
+        help_text=(
+            "Who published it, for example Ministry of Education, Youth and "
+            "Sport."
+        ),
+    )
+    issued = models.CharField(
+        max_length=60,
+        blank=True,
+        verbose_name="Issued",
+        help_text="When it was published, for example September 2025.",
+    )
+    summary = models.TextField(
+        blank=True,
+        help_text="A line or two on what the document contains.",
+    )
+    cover = models.ForeignKey(
+        "wagtailimages.Image",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text=(
+            "The document's own front cover. Without one the card shows a "
+            "plain panel with the title on it."
+        ),
+    )
+    document = models.ForeignKey(
+        "wagtaildocs.Document",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text="A copy held on this site. Leave empty to link out instead.",
+    )
+    external_url = models.URLField(
+        blank=True,
+        verbose_name="Published at",
+        help_text=(
+            "Where the publisher keeps it, used when no copy is uploaded "
+            "above. A ministry document is better linked than copied."
+        ),
+    )
+
+    panels = [
+        FieldPanel("kind"),
+        FieldPanel("title"),
+        FieldPanel("publisher"),
+        FieldPanel("issued"),
+        FieldPanel("summary"),
+        FieldPanel("cover"),
+        FieldPanel("document"),
+        FieldPanel("external_url"),
+    ]
+
+    class Meta(Orderable.Meta):
+        verbose_name = "Evidence document"
+        verbose_name_plural = "Evidence documents"
 
     def __str__(self):
         return self.title

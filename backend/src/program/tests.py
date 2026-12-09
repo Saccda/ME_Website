@@ -54,6 +54,8 @@ from .models import (
     Partner,
     ProgramSettings,
     ResearchProject,
+    WhyChooseEvidence,
+    WhyChooseItem,
 )
 from .photo_titles import gallery_photo_title, is_device_name, name_story_gallery
 from .wagtail_hooks import name_story_gallery_photos
@@ -1730,6 +1732,77 @@ class GalleryPhotoNamingTests(TestCase):
         title = gallery_photo_title("A" * 300, 12)
         self.assertEqual(len(title), 255)
         self.assertTrue(title.endswith(" – photo 12"))
+
+
+class WhyChooseEvidenceTests(TestCase):
+    """A claim on the homepage carries what a reader can check it against."""
+
+    def setUp(self):
+        cache.clear()
+        self.reason = WhyChooseItem.objects.create(
+            title="Adopt Cambodia FutureFit Framework",
+            slug="cambodia-futurefit-framework",
+            description="Built against the national framework.",
+            evidence_intro="What the program is held to.",
+        )
+
+    def test_a_reason_publishes_its_documents(self):
+        WhyChooseEvidence.objects.create(
+            reason=self.reason,
+            kind="framework",
+            title="FutureFit Educational Framework",
+            publisher="Ministry of Education, Youth and Sport",
+            issued="September 2025",
+            external_url="https://moeys.gov.kh/en/higher-educations/doc-1007",
+        )
+
+        response = self.client.get(
+            reverse("why-choose-detail", kwargs={"slug": self.reason.slug})
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["evidence_intro"], "What the program is held to.")
+        self.assertEqual(len(body["evidence"]), 1)
+
+        document = body["evidence"][0]
+        self.assertEqual(document["kind_label"], "Framework")
+        self.assertEqual(
+            document["file_url"], "https://moeys.gov.kh/en/higher-educations/doc-1007"
+        )
+        # Nothing is hosted here, so the page must not offer a download.
+        self.assertFalse(document["is_hosted"])
+        self.assertIsNone(document["file_size"])
+
+    def test_the_listing_counts_documents_without_carrying_them(self):
+        """The homepage links only the reasons that have evidence, and it
+        decides that from the count rather than by fetching nine pages."""
+        WhyChooseEvidence.objects.create(
+            reason=self.reason, title="One", external_url="https://example.org/a"
+        )
+        WhyChooseEvidence.objects.create(
+            reason=self.reason, title="Two", external_url="https://example.org/b"
+        )
+        empty = WhyChooseItem.objects.create(
+            title="Member of CDIO Community",
+            slug="cdio-community",
+            description="Nothing filed yet.",
+        )
+
+        counts = {
+            item["slug"]: item["evidence_count"]
+            for item in self.client.get(reverse("home-data")).json()["why_choose"]
+        }
+        self.assertEqual(counts[self.reason.slug], 2)
+        self.assertEqual(counts[empty.slug], 0)
+
+        listed = self.client.get(reverse("why-choose-list")).json()["results"][0]
+        self.assertNotIn("evidence", listed)
+
+    def test_an_unknown_reason_is_not_found(self):
+        response = self.client.get(
+            reverse("why-choose-detail", kwargs={"slug": "not-a-reason"})
+        )
+        self.assertEqual(response.status_code, 404)
 
 
 class MissionAlignmentTests(TestCase):

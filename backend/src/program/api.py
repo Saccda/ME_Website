@@ -36,6 +36,7 @@ from .serializers import (
     PartnerSerializer,
     ProgramSettingsSerializer,
     ResearchProjectSerializer,
+    WhyChooseItemDetailSerializer,
     WhyChooseItemSerializer,
 )
 
@@ -211,6 +212,26 @@ class NewsEventViewSet(PublicReadOnlyViewSet):
         return queryset.filter(content_type=content_type) if content_type else queryset
 
 
+class WhyChooseItemViewSet(PublicReadOnlyViewSet):
+    """The reasons, and on a single reason the documents behind it."""
+
+    lookup_field = "slug"
+    search_fields = ("title", "description")
+    ordering_fields = ("sort_order", "title")
+
+    def get_queryset(self):
+        return WhyChooseItem.objects.select_related("image").prefetch_related(
+            "evidence__cover", "evidence__document"
+        )
+
+    def get_serializer_class(self):
+        # The documents ride on the single-reason response only; the list
+        # would otherwise carry every cover on the site to render nine cards.
+        if self.action == "retrieve":
+            return WhyChooseItemDetailSerializer
+        return WhyChooseItemSerializer
+
+
 class FaqItemViewSet(PublicReadOnlyViewSet):
     # `visible()` requires an answer as well as the published tick, so a
     # question filed but not yet written up cannot reach the site.
@@ -272,7 +293,9 @@ def home_data(request):
                 else None
             ),
             "why_choose": WhyChooseItemSerializer(
-                WhyChooseItem.objects.select_related("image").all(),
+                WhyChooseItem.objects.select_related("image").prefetch_related(
+                    "evidence"
+                ),
                 many=True,
                 context=context,
             ).data,

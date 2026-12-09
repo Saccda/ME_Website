@@ -145,20 +145,49 @@ export default async function Home() {
               <p>{program.why_section_intro}</p>
             </div>
             <div className="proof-grid">
-              {data.why_choose.map((item, index) => (
-                <article className="proof-card" key={item.id || item.title}>
-                  <header>
-                    <span>{String(index + 1).padStart(2, "0")}</span>
-                    <h3>{item.title}</h3>
-                  </header>
-                  <div
-                    className={`proof-media ${item.media_kind === "logo" ? "logo-media" : ""}`}
+              {data.why_choose.map((item, index) => {
+                const body = (
+                  <>
+                    <header>
+                      <span>{String(index + 1).padStart(2, "0")}</span>
+                      <h3>{item.title}</h3>
+                    </header>
+                    <div
+                      className={`proof-media ${item.media_kind === "logo" ? "logo-media" : ""}`}
+                    >
+                      <img src={item.image || ""} alt="" loading="lazy" />
+                    </div>
+                    <p>{item.description}</p>
+                  </>
+                );
+
+                // Linked only where documents are filed. A card that opens an
+                // empty page makes the claim look weaker than saying nothing,
+                // so a reason with nothing behind it yet stays a plain card.
+                if (!item.slug || item.evidence_count < 1) {
+                  return (
+                    <article className="proof-card" key={item.id || item.title}>
+                      {body}
+                    </article>
+                  );
+                }
+
+                return (
+                  <article
+                    className="proof-card has-evidence"
+                    key={item.id || item.title}
                   >
-                    <img src={item.image || ""} alt="" loading="lazy" />
-                  </div>
-                  <p>{item.description}</p>
-                </article>
-              ))}
+                    <Link href={`/why/${item.slug}`}>
+                      {body}
+                      <span className="proof-cue">
+                        {item.evidence_count}{" "}
+                        {item.evidence_count === 1 ? "document" : "documents"}
+                        <i aria-hidden="true">→</i>
+                      </span>
+                    </Link>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>

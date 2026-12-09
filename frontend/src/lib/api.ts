@@ -67,9 +67,40 @@ export type ProgramSettings = {
 export type WhyChooseItem = {
   id?: number;
   title: string;
+  /** Empty on a backend that predates the evidence pages. */
+  slug: string;
   description: string;
   media_kind: "photo" | "logo";
   image: string | null;
+  /**
+   * How many documents stand behind the claim. The homepage links a card only
+   * when this is above zero: a reason with nothing filed under it would open
+   * an empty page, which is worse than not offering the link.
+   */
+  evidence_count: number;
+};
+
+/** One published document behind a reason to choose the program. */
+export type WhyChooseEvidence = {
+  id?: number;
+  kind: string;
+  kind_label: string;
+  title: string;
+  publisher: string;
+  issued: string;
+  summary: string;
+  cover: string | null;
+  cover_wide: string | null;
+  /** The copy held here, or the publisher's own address. Empty if neither. */
+  file_url: string;
+  /** Bytes, for a copy held here; null for a link, whose size is not ours to state. */
+  file_size: number | null;
+  is_hosted: boolean;
+};
+
+export type WhyChooseDetail = WhyChooseItem & {
+  evidence_intro: string;
+  evidence: WhyChooseEvidence[];
 };
 
 export type FocusArea = {
@@ -662,9 +693,23 @@ const fallbackData: HomeData = {
   why_choose: whyTitles.map(([title, description, kind], index) => ({
     id: index + 1,
     title,
+    // The same addresses migration 0033 gives them, so the links survive an
+    // outage. No evidence offline: the documents are CMS records.
+    slug: [
+      "aun-qa-criteria",
+      "job-ready-graduates",
+      "industry-and-academic-collaboration",
+      "cdio-community",
+      "technology-in-teaching",
+      "emerging-technologies",
+      "cambodia-futurefit-framework",
+      "social-engagement",
+      "experiential-learning",
+    ][index],
     description,
     media_kind: kind,
     image: `/assets/why/${String(index + 1).padStart(2, "0")}-${["aunqa", "job-ready", "collaboration", "cdio", "technology", "emerging-tech", "futurefit", "social-engagement", "active-learning"][index]}.webp`,
+    evidence_count: 0,
   })),
   focus_areas: focusAreas,
   curriculum: courseSets.map(([year, theme, credit_count, description, courses]) => ({
@@ -1038,6 +1083,13 @@ export async function getHomeData(): Promise<HomeData> {
       ...fallbackData.settings,
       ...data.settings,
     },
+    why_choose: (data.why_choose ?? fallbackData.why_choose).map((item) => ({
+      ...item,
+      // Absent on a backend that predates the evidence pages, which reads
+      // the same as "nothing filed": the card simply is not a link.
+      slug: item.slug ?? "",
+      evidence_count: item.evidence_count ?? 0,
+    })),
     focus_areas: data.focus_areas?.length
       ? withFocusAreaFallbacks(data.focus_areas)
       : fallbackData.focus_areas,
@@ -1596,4 +1648,48 @@ export async function getResearchProjects(
  */
 export async function getFeaturedResearch(): Promise<ResearchProject[]> {
   return getResearchProjects();
+}
+
+export type WhyChooseLookup =
+  | { status: "found"; reason: WhyChooseDetail }
+  | { status: "not-found" }
+  | { status: "unavailable" };
+
+/**
+ * One reason to choose the program, with the documents behind it.
+ *
+ * Unlike most of this file there is no offline fallback: the documents are
+ * CMS records and an invented one would be the opposite of evidence. When the
+ * API cannot be reached the page says so rather than showing a shelf that may
+ * not exist.
+ */
+export async function getWhyChooseItem(slug: string): Promise<WhyChooseLookup> {
+  const response = await fetchCms(
+    `${API_BASE_URL}/why-choose/${encodeURIComponent(slug)}/`,
+  );
+  if (!response) return { status: "unavailable" };
+  if (response.status === 404) return { status: "not-found" };
+  if (!response.ok) return { status: "unavailable" };
+
+  try {
+    const data = (await response.json()) as Partial<WhyChooseDetail>;
+    return {
+      status: "found",
+      reason: {
+        id: data.id,
+        title: data.title ?? "",
+        slug: data.slug ?? slug,
+        description: data.description ?? "",
+        media_kind: data.media_kind ?? "photo",
+        image: data.image ?? null,
+        evidence_count: data.evidence_count ?? 0,
+        evidence_intro: data.evidence_intro ?? "",
+        evidence: Array.isArray(data.evidence)
+          ? data.evidence.filter((item) => !!item.title)
+          : [],
+      },
+    };
+  } catch {
+    return { status: "unavailable" };
+  }
 }
