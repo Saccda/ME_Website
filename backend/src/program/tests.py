@@ -1802,9 +1802,45 @@ class WhyChooseEvidenceTests(TestCase):
         """The eight FutureFit documents, each with the cover rendered from
         its own first page, and each pointing at the address that document
         actually lives at."""
+        aunqa = WhyChooseItem.objects.create(
+            title="Aligned with AUN-QA criteria",
+            slug="aun-qa-criteria",
+            description="Written to the regional criteria.",
+        )
+        cdio = WhyChooseItem.objects.create(
+            title="Member of CDIO Community",
+            slug="cdio-community",
+            description="A member school of the initiative.",
+        )
+
         with tempfile.TemporaryDirectory() as media_root:
             with override_settings(MEDIA_ROOT=media_root):
-                call_command("seed_evidence_documents", stdout=StringIO())
+                call_command(
+                    "seed_evidence_documents",
+                    stdout=StringIO(),
+                    stderr=StringIO(),
+                )
+
+                # Each of the other two shelves carries the criteria or
+                # standards the claim names, and the public register that
+                # shows the university is recognised by that body.
+                for reason, host in ((aunqa, "aunsec.org"), (cdio, "cdio.org")):
+                    # The command wrote the introduction to the row, not to
+                    # this object.
+                    reason.refresh_from_db()
+                    documents = list(reason.evidence.all())
+                    self.assertEqual(len(documents), 2, reason.slug)
+                    self.assertTrue(reason.evidence_intro.strip(), reason.slug)
+                    self.assertTrue(
+                        all(host in item.external_url for item in documents),
+                        reason.slug,
+                    )
+                    listing = next(
+                        item for item in documents if item.kind == "listing"
+                    )
+                    # A register entry is not a document and has no cover to
+                    # render; the card stands in for one.
+                    self.assertIsNone(listing.cover_id)
 
                 filed = list(self.reason.evidence.all())
                 self.assertEqual(len(filed), 8)
@@ -1828,8 +1864,14 @@ class WhyChooseEvidenceTests(TestCase):
                 self.assertFalse(any(item.document_id for item in filed))
 
                 # Run twice, change nothing.
-                call_command("seed_evidence_documents", stdout=StringIO())
+                call_command(
+                    "seed_evidence_documents",
+                    stdout=StringIO(),
+                    stderr=StringIO(),
+                )
                 self.assertEqual(self.reason.evidence.count(), 8)
+                self.assertEqual(aunqa.evidence.count(), 2)
+                self.assertEqual(cdio.evidence.count(), 2)
 
     def test_an_unknown_reason_is_not_found(self):
         response = self.client.get(

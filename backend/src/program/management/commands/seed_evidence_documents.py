@@ -22,7 +22,6 @@ from program.models import WhyChooseEvidence, WhyChooseItem
 
 COVERS = Path(__file__).resolve().parents[2] / "evidence_covers"
 
-REASON_SLUG = "cambodia-futurefit-framework"
 
 DGHE = (
     "Ministry of Education, Youth and Sport · "
@@ -31,7 +30,7 @@ DGHE = (
 
 MOEYS = "https://moeys.gov.kh/en/higher-educations/doc-"
 
-INTRO = (
+FEF_INTRO = (
     "The Mechanical Engineering program specification is developed to "
     "follow the FutureFit Educational Framework for Outcome-Based "
     "Education, together with the official FEF-OBE documents issued by the "
@@ -59,7 +58,7 @@ SUPERSEDED_INTROS = {
 # wrong assumption; 0034 corrects it.
 #
 # cover stem, kind, title, publisher, issued, summary, published-at, pdf name
-DOCUMENTS = [
+FEF_DOCUMENTS = [
     (
         "me-program-specification",
         "specification",
@@ -146,9 +145,88 @@ DOCUMENTS = [
     ),
 ]
 
+AUN = "ASEAN University Network"
+
+AUNQA_INTRO = (
+    "The program is written to the AUN-QA criteria for programme "
+    "assessment. The Royal University of Phnom Penh is a core member of the "
+    "ASEAN University Network and affiliated to AUN-QA, and the criteria "
+    "themselves are published by the network."
+)
+
+AUNQA_DOCUMENTS = [
+    (
+        "aun-qa-programme-guide",
+        "guideline",
+        "Guide to AUN-QA Assessment at Programme Level, Version 4.0",
+        AUN + " · AUN-QA",
+        "",
+        "The criteria a programme is written to and assessed against: "
+        "expected outcomes, programme structure, teaching and learning "
+        "approach, assessment, staff, support and the quality of graduates.",
+        "https://www.aunsec.org/application/files/2816/7290/3752/"
+        "Guide_to_AUN-QA_Assessment_at_Programme_Level_Version_4.0_4.pdf",
+        "",
+    ),
+    (
+        "",
+        "listing",
+        "RUPP in the AUN membership",
+        AUN,
+        "",
+        "The network's own membership list, where the Royal University of "
+        "Phnom Penh is a Core Member University and AUN-QA is the first of "
+        "its thematic network affiliations.",
+        "https://www.aunsec.org/discover-aun/membership",
+        "",
+    ),
+]
+
+CDIO = "Worldwide CDIO Initiative"
+
+CDIO_INTRO = (
+    "The Royal University of Phnom Penh is a member school of the worldwide "
+    "CDIO Initiative, and the program is taught to the CDIO standards: "
+    "conceive, design, implement, operate."
+)
+
+CDIO_DOCUMENTS = [
+    (
+        "",
+        "listing",
+        "RUPP in the CDIO member schools",
+        CDIO,
+        "",
+        "The initiative's own register of member schools, where the Royal "
+        "University of Phnom Penh is listed with the Faculty of Engineering "
+        "as its address.",
+        "https://cdio.org/cdio-action/school-profiles/royal-university-phnom-penh",
+        "",
+    ),
+    (
+        "cdio-standards",
+        "framework",
+        "CDIO Standards 3.0",
+        CDIO,
+        "",
+        "The twelve standards a CDIO programme works to, from integrated "
+        "curriculum and design-implement experiences to learning workspaces "
+        "and programme evaluation.",
+        "https://cdio.org/content/cdio-standards-30",
+        "",
+    ),
+]
+
+# Reason slug -> the line above its shelf, and what stands on it.
+SHELVES = {
+    "cambodia-futurefit-framework": (FEF_INTRO, FEF_DOCUMENTS),
+    "aun-qa-criteria": (AUNQA_INTRO, AUNQA_DOCUMENTS),
+    "cdio-community": (CDIO_INTRO, CDIO_DOCUMENTS),
+}
+
 
 class Command(BaseCommand):
-    help = "File the FutureFit evidence documents and attach their covers."
+    help = "File the evidence documents behind the reasons, with their covers."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -176,25 +254,49 @@ class Command(BaseCommand):
                 self.stderr.write(self.style.ERROR(f"No such folder: {pdf_dir}"))
                 return
 
-        reason = WhyChooseItem.objects.filter(slug=REASON_SLUG).first()
-        if reason is None:
-            self.stderr.write(
-                self.style.ERROR(
-                    f"No 'why choose' item with the slug {REASON_SLUG}. Apply "
-                    "migration 0033 first."
-                )
-            )
-            return
-
-        if reason.evidence_intro.strip() in SUPERSEDED_INTROS and not dry_run:
-            reason.evidence_intro = INTRO
-            reason.save(update_fields=["evidence_intro"])
-
         Image = get_image_model()
         Document = get_document_model()
         filed = covered = hosted = linked = 0
+        shelves = 0
 
-        for order, entry in enumerate(DOCUMENTS):
+        for slug, (intro, documents) in SHELVES.items():
+            reason = WhyChooseItem.objects.filter(slug=slug).first()
+            if reason is None:
+                self.stderr.write(
+                    self.style.WARNING(
+                        f"No 'why choose' item with the slug {slug}; skipped."
+                    )
+                )
+                continue
+            shelves += 1
+            self.file_shelf(
+                reason, intro, documents, Image, Document, pdf_dir, dry_run
+            )
+
+        if dry_run:
+            self.stdout.write(self.style.WARNING("Dry run: nothing written."))
+            return
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"{shelves} reason(s): {self.filed} document(s) filed, "
+                f"{self.linked} linked, {self.covered} cover(s) attached, "
+                f"{self.hosted} copy(ies) hosted."
+            )
+        )
+
+    filed = linked = covered = hosted = 0
+
+    def file_shelf(self, reason, intro, documents, Image, Document, pdf_dir, dry_run):
+        if (
+            not dry_run
+            and (not reason.evidence_intro.strip()
+                 or reason.evidence_intro.strip() in SUPERSEDED_INTROS)
+        ):
+            reason.evidence_intro = intro
+            reason.save(update_fields=["evidence_intro"])
+
+        for order, entry in enumerate(documents):
             stem, kind, title, publisher, issued, summary, url, pdf_name = entry
             record = WhyChooseEvidence.objects.filter(
                 reason=reason, title=title
@@ -203,7 +305,8 @@ class Command(BaseCommand):
 
             if dry_run:
                 self.stdout.write(
-                    f"{'add ' if created else 'keep'} {title[:58]}"
+                    f"{'add ' if created else 'keep'} {reason.slug[:24]:26s} "
+                    f"{title[:52]}"
                 )
                 continue
 
@@ -214,16 +317,16 @@ class Command(BaseCommand):
                 record.issued = issued
                 record.summary = summary
                 record.external_url = url
-                filed += 1
+                self.filed += 1
             elif url and not record.external_url and record.document is None:
                 # A gap, not an override: a document with nowhere to open is
                 # of no use to a reader, and an address an editor has put
                 # there is theirs.
                 record.external_url = url
-                linked += 1
+                self.linked += 1
             record.sort_order = order
 
-            if record.cover is None:
+            if stem and record.cover is None:
                 source = COVERS / f"{stem}.webp"
                 if source.exists():
                     image = Image.objects.filter(title=f"Cover: {title}").first()
@@ -232,7 +335,7 @@ class Command(BaseCommand):
                             image = Image(title=f"Cover: {title}")
                             image.file.save(source.name, File(handle), save=True)
                     record.cover = image
-                    covered += 1
+                    self.covered += 1
                 else:
                     self.stderr.write(
                         self.style.WARNING(f"No cover file for {stem}")
@@ -247,18 +350,6 @@ class Command(BaseCommand):
                             document = Document(title=title)
                             document.file.save(source.name, File(handle), save=True)
                     record.document = document
-                    hosted += 1
+                    self.hosted += 1
 
             record.save()
-
-        if dry_run:
-            self.stdout.write(self.style.WARNING("Dry run: nothing written."))
-            return
-
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"{filed} document(s) filed, {linked} linked, "
-                f"{covered} cover(s) attached, {hosted} copy(ies) hosted. "
-                f"{reason.evidence.count()} document(s) on the reason."
-            )
-        )

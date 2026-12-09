@@ -452,6 +452,10 @@ class WhyChooseEvidence(Orderable):
         ("specification", "Program specification"),
         ("report", "Report"),
         ("certificate", "Certificate or membership"),
+        # Not a document at all: an entry in somebody else's public register,
+        # which is often the best evidence there is that a body recognises
+        # this university.
+        ("listing", "Public listing"),
         ("other", "Other document"),
     )
 
