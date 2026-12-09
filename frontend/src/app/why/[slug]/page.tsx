@@ -71,9 +71,12 @@ function EvidenceCard({ item }: { item: WhyChooseEvidence }) {
           <span className="evidence-summary">{item.summary}</span>
         ) : null}
         <span className="evidence-cue">
-          {/* Said plainly, because the two do different things to a reader:
-              one downloads from this site, the other leaves it. */}
-          {item.is_hosted ? (
+          {/* Said plainly, because the three are different promises: one
+              downloads from this site, one leaves it, and one cannot be
+              opened at all yet and must not pretend otherwise. */}
+          {!item.file_url ? (
+            <>Not published here yet</>
+          ) : item.is_hosted ? (
             <>
               Open the document
               {item.file_size ? ` · PDF, ${fileSize(item.file_size)}` : " · PDF"}

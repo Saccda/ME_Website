@@ -1798,6 +1798,39 @@ class WhyChooseEvidenceTests(TestCase):
         listed = self.client.get(reverse("why-choose-list")).json()["results"][0]
         self.assertNotIn("evidence", listed)
 
+    def test_the_seeding_command_files_the_set_with_covers(self):
+        """The eight FutureFit documents, each with the cover rendered from
+        its own first page, and each pointing at the address that document
+        actually lives at."""
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                call_command("seed_evidence_documents", stdout=StringIO())
+
+                filed = list(self.reason.evidence.all())
+                self.assertEqual(len(filed), 8)
+                self.assertTrue(all(item.cover_id for item in filed))
+
+                by_title = {item.title: item for item in filed}
+                framework = next(
+                    item for item in filed if item.kind == "framework"
+                )
+                # The one that was wrong first time round: doc-1007 is the
+                # Transformative Curriculum playbook, not the framework.
+                self.assertTrue(framework.external_url.endswith("doc-1001"))
+                self.assertTrue(
+                    by_title[
+                        "Playbook on Transformative Curriculum"
+                    ].external_url.endswith("doc-1007")
+                )
+
+                # Nothing is hosted here, so no document is attached and the
+                # specification has nowhere to open yet.
+                self.assertFalse(any(item.document_id for item in filed))
+
+                # Run twice, change nothing.
+                call_command("seed_evidence_documents", stdout=StringIO())
+                self.assertEqual(self.reason.evidence.count(), 8)
+
     def test_an_unknown_reason_is_not_found(self):
         response = self.client.get(
             reverse("why-choose-detail", kwargs={"slug": "not-a-reason"})
