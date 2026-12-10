@@ -169,7 +169,7 @@ AUNQA_DOCUMENTS = [
         "",
     ),
     (
-        "",
+        "aun-rupp-listing",
         "listing",
         "RUPP in the AUN membership",
         AUN,
@@ -192,7 +192,7 @@ CDIO_INTRO = (
 
 CDIO_DOCUMENTS = [
     (
-        "",
+        "cdio-rupp-listing",
         "listing",
         "RUPP in the CDIO member schools",
         CDIO,

@@ -1838,9 +1838,10 @@ class WhyChooseEvidenceTests(TestCase):
                     listing = next(
                         item for item in documents if item.kind == "listing"
                     )
-                    # A register entry is not a document and has no cover to
-                    # render; the card stands in for one.
-                    self.assertIsNone(listing.cover_id)
+                    # A register entry has no front cover of its own, so its
+                    # card carries the register: the page itself, cropped to
+                    # where the body prints this university's name.
+                    self.assertIsNotNone(listing.cover_id)
 
                 filed = list(self.reason.evidence.all())
                 self.assertEqual(len(filed), 8)
